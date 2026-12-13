@@ -18,6 +18,10 @@ if(MSVC)
   target_compile_options(learn_cpp_options INTERFACE /W4 /WX /permissive-)
 else()
   target_compile_options(learn_cpp_options INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Werror)
+  # Clang (and so Apple Clang on ARM) fuses a * b + c into one FMA
+  # instruction by default, which rounds differently from GCC. Turning
+  # that off keeps a seed's show identical on every compiler.
+  target_compile_options(learn_cpp_options INTERFACE -ffp-contract=off)
   if(LEARN_CPP_SANITIZE)
     target_compile_options(learn_cpp_options INTERFACE
       -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)

@@ -121,7 +121,7 @@ for your platform. A preset names a set of options, so
 ## Build checks
 
 ```sh
-ctest --preset default                                        # 34 unit tests, the show and every example
+ctest --preset default                                        # 35 unit tests, the show and every example
 cmake --preset asan && cmake --build --preset asan && ctest --preset asan
 ```
 

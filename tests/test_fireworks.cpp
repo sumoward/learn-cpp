@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdint>
 #include <string>
 
 #include "check.hpp"
@@ -24,6 +25,34 @@ TEST(show_is_deterministic_for_a_seed) {
         differs = differs || c.frame(false) != a.frame(false);
     }
     CHECK(differs);
+}
+
+// FNV-1a: a tiny, well-known string hash, so the test can pin a frame.
+std::uint64_t fnv1a(const std::string& text) {
+    std::uint64_t hash = 14695981039346656037ULL;
+    for (const unsigned char c : text) {
+        hash = (hash ^ c) * 1099511628211ULL;
+    }
+    return hash;
+}
+
+// The same seed must draw the same show with GCC, Clang and Apple Clang,
+// on x86 and ARM. CI runs this on all three.
+// Seed 7508782 rounds differently on its first tick if the compiler
+// fuses multiply-adds, so it guards the -ffp-contract=off flag.
+std::uint64_t frame_hash(std::uint64_t seed, int ticks) {
+    Config config;
+    config.seed = seed;
+    Show show(config);
+    for (int i = 0; i < ticks; ++i) {
+        show.step();
+    }
+    return fnv1a(show.frame(false));
+}
+
+TEST(show_matches_on_every_platform) {
+    CHECK_EQ(frame_hash(7508782, 1), 6669945179270854463ULL);
+    CHECK_EQ(frame_hash(2026, 200), 2727198284651594716ULL);
 }
 
 TEST(rockets_launch_on_schedule) {
