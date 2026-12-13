@@ -1,0 +1,55 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            cxx: g++
+          - os: ubuntu-24.04
+            cxx: clang++
+          - os: macos-15
+            cxx: clang++
+    name: Build and test (${{ matrix.os }}, ${{ matrix.cxx }})
+    runs-on: ${{ matrix.os }}
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: $CXX --version
+      - run: cmake --preset default
+      - run: cmake --build --preset default --parallel
+      - run: ctest --preset default
+      - run: ./build/fireworks --plain --no-colour --frames 90
+
+  sanitizers:
+    name: ASan and UBSan
+    runs-on: ubuntu-24.04
+    env:
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # ASan in Clang 18 can fail to start with the runner kernel's high
+      # mmap randomisation; 28 bits is the usual setting.
+      - run: sudo sysctl vm.mmap_rnd_bits=28
+      - run: cmake --preset asan
+      - run: cmake --build --preset asan --parallel
+      - run: ctest --preset asan
+      - name: The deliberate bug in dangling.cpp is caught
+        run: |
+          if ./build/asan/examples/dangling --bug > asan.log 2>&1; then
+            echo "expected AddressSanitizer to stop the program"; cat asan.log; exit 1
+          fi
+          grep -q "heap-use-after-free" asan.log
+          echo "AddressSanitizer reported heap-use-after-free as expected"
