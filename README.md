@@ -1,5 +1,7 @@
 # Learn C++: a fireworks show on a tiny ECS
 
+[![CI](https://github.com/sumoward/learn-cpp/actions/workflows/ci.yml/badge.svg)](https://github.com/sumoward/learn-cpp/actions/workflows/ci.yml) [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599c.svg)](CMakeLists.txt) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Day 3 of the language-a-day series. This C++20 project builds a small
 **entity component system** (ECS), the data layout many game engines use,
 and drives a terminal fireworks show with it. Rockets rise, burst into
