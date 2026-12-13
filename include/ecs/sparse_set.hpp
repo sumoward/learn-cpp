@@ -47,8 +47,8 @@ public:
     // components in this pool.
     template <typename... Args>
     T& emplace(Entity entity, Args&&... args) {
-        if (contains(entity)) {
-            T& slot = data_[sparse_[entity.index]];
+        if (const std::uint32_t pos = find(entity); pos != npos) {
+            T& slot = data_[pos];
             slot = make(std::forward<Args>(args)...);
             return slot;
         }
@@ -65,21 +65,15 @@ public:
         return data_.back();
     }
 
-    [[nodiscard]] bool contains(Entity entity) const noexcept override {
-        if (entity.index >= sparse_.size()) {
-            return false;
-        }
-        const std::uint32_t pos = sparse_[entity.index];
-        return pos != npos && dense_[pos] == entity;
-    }
+    [[nodiscard]] bool contains(Entity entity) const noexcept override { return find(entity) != npos; }
 
     // Swap-and-pop: move the last component into the hole so the arrays
     // stay packed. Order is not preserved.
     bool remove(Entity entity) override {
-        if (!contains(entity)) {
+        const std::uint32_t pos = find(entity);
+        if (pos == npos) {
             return false;
         }
-        const std::uint32_t pos = sparse_[entity.index];
         const std::size_t last = dense_.size() - 1;
         if (pos != last) {
             data_[pos] = std::move(data_[last]);
@@ -93,17 +87,19 @@ public:
     }
 
     [[nodiscard]] T& get(Entity entity) {
-        if (!contains(entity)) {
+        const std::uint32_t pos = find(entity);
+        if (pos == npos) {
             throw std::out_of_range("entity has no component of this type");
         }
-        return data_[sparse_[entity.index]];
+        return data_[pos];
     }
 
     [[nodiscard]] const T& get(Entity entity) const {
-        if (!contains(entity)) {
+        const std::uint32_t pos = find(entity);
+        if (pos == npos) {
             throw std::out_of_range("entity has no component of this type");
         }
-        return data_[sparse_[entity.index]];
+        return data_[pos];
     }
 
     // Unchecked access for hot loops that already called contains().
@@ -113,11 +109,13 @@ public:
     }
 
     [[nodiscard]] T* try_get(Entity entity) noexcept {
-        return contains(entity) ? &data_[sparse_[entity.index]] : nullptr;
+        const std::uint32_t pos = find(entity);
+        return pos != npos ? &data_[pos] : nullptr;
     }
 
     [[nodiscard]] const T* try_get(Entity entity) const noexcept {
-        return contains(entity) ? &data_[sparse_[entity.index]] : nullptr;
+        const std::uint32_t pos = find(entity);
+        return pos != npos ? &data_[pos] : nullptr;
     }
 
     [[nodiscard]] std::size_t size() const noexcept override { return dense_.size(); }
@@ -128,6 +126,18 @@ public:
     [[nodiscard]] std::span<const T> components() const noexcept { return data_; }
 
 private:
+    static constexpr std::uint32_t npos = std::numeric_limits<std::uint32_t>::max();
+
+    // The entity's position in dense_ and data_, or npos. Checking the
+    // generation in dense_ is what rejects a stale handle.
+    [[nodiscard]] std::uint32_t find(Entity entity) const noexcept {
+        if (entity.index >= sparse_.size()) {
+            return npos;
+        }
+        const std::uint32_t pos = sparse_[entity.index];
+        return pos != npos && dense_[pos] == entity ? pos : npos;
+    }
+
     // Builds a T from arguments: a constructor call when T has one that
     // fits, otherwise brace (aggregate) initialization for plain structs
     // such as `struct Position { Vec2 value; };`.
@@ -139,8 +149,6 @@ private:
             return T{std::forward<Args>(args)...};
         }
     }
-
-    static constexpr std::uint32_t npos = std::numeric_limits<std::uint32_t>::max();
 
     std::vector<std::uint32_t> sparse_;
     std::vector<Entity> dense_;
