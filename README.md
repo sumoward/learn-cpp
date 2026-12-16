@@ -134,3 +134,14 @@ systems, rendering, and a 2,000-tick run that checks no entity leaks.
 Linux and Apple Clang on macOS. A separate job runs everything under
 AddressSanitizer and UndefinedBehaviorSanitizer, then checks that the
 deliberate bug in [`dangling.cpp`](examples/dangling.cpp) is caught.
+
+## Documentation
+
+- [Project wiki](https://github.com/sumoward/learn-cpp/wiki)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
